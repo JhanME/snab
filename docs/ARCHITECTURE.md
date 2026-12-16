@@ -93,7 +93,9 @@ El servidor es la autoridad: valida las selecciones y asigna los puntos.
 | `hooks/useSocket.ts` | `SocketContext`; abre la conexión autenticada |
 | `lib/api.ts` | `apiGet` / `apiPost` con token |
 | `lib/socket.ts` | Socket singleton (duplica a `useSocket`; ver deuda técnica) |
-| `pages/` | Pantallas; `Game.tsx` (~500 líneas) concentra render de cuadrícula, selección, cursores y marcador |
+| `hooks/useGameRoom.ts` | Estado de la partida: unión a la sala, eventos Socket.IO, acciones `startGame` / `submitSelection` |
+| `pages/` | Pantallas; `Game.tsx` solo compone hooks y componentes de juego |
+| `components/game/` | `Grid` (con la lógica de selección), `WordList`, `Scoreboard`, `MatchResult`, `Cursors` y tipos compartidos |
 | `components/ui/` | Componentes shadcn/ui |
 
 ## 4. Deuda técnica y riesgos detectados
@@ -111,20 +113,19 @@ El servidor es la autoridad: valida las selecciones y asigna los puntos.
 - La ruta de la BD (`data/snab.db`) es relativa al directorio de trabajo.
 
 ### Repositorio
-- `.gitignore` usa `data/*.db`, que no cubre `server/data/`; las BD (`snab.db`, `cob.db` y sus `-wal`/`-shm`) están versionadas, incluidos los hashes de contraseñas.
+- Las BD de `server/data/` ya no se versionan, pero siguen en el historial de git (incluidos los hashes de contraseñas).
 - Archivo vacío `git` en la raíz y `.claude/settings.local.json` versionados.
 - `CLAUDE.md` está en `.gitignore` pero ya está versionado.
 - El README muestra la raíz como `web-cob/`.
 
 ### Cliente
 - Dos fuentes de socket (`lib/socket.ts` y `useSocket`); unificar en el contexto.
-- `Game.tsx` concentra demasiada lógica; extraer `Grid`, `Scoreboard`, `RemoteCursors` y un hook `useGameRoom`.
 
 ## 5. Dirección propuesta
 
 1. **Endurecer el dominio**: validar celdas (rango + línea recta), garantizar que todas las palabras se colocan (reintentar o descartar), identificar al host por id de jugador.
 2. **Configuración por entorno**: `JWT_SECRET`, `CORS_ORIGIN`, `DB_PATH`, `PORT`.
-3. **Limpieza del repo**: corregir `.gitignore` a `server/data/*.db*`, sacar BD y archivos locales del control de versiones.
+3. **Limpieza del repo**: sacar archivos locales (`git`, `.claude/settings.local.json`) del control de versiones.
 4. **Abstracción de juegos**: la estructura `games/` permite añadir nuevos modos; definir una interfaz común (`createRoom`, `applyMove`, `isFinished`, `serialize`) para que `socket/` no dependa de la sopa de letras.
 5. **Persistencia opcional**: guardar resultados de partidas (tabla `matches`) si se requiere historial o ranking; adaptador Redis para Socket.IO si se escala a varias instancias.
 6. **Pruebas**: el dominio (`word-search.ts`) es puro y es el primer candidato para tests unitarios.
